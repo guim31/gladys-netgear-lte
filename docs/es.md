@@ -1,0 +1,157 @@
+# NETGEAR LTE
+
+Siga su **módem 4G LTE NETGEAR** desde Gladys Assistant: la intensidad y la calidad de la señal
+móvil, el operador y el tipo de red, si los datos móviles y la WAN Ethernet están conectados, los
+datos consumidos en el ciclo de facturación y los SMS no leídos, con escenas al recibir un SMS. Todo
+se queda en su red local: la integración lee el `model.json` del módem, la API de sus propias
+páginas web, sin ninguna nube.
+
+Desarrollada sin el equipo: sus comentarios son bienvenidos, en
+[las issues del proyecto](https://github.com/guim31/gladys-netgear-lte/issues). Esta integración no
+está afiliada a NETGEAR.
+
+## Resumen
+
+- **Señal**: barras de señal (0 a 5), RSRP, RSRQ, RSSI cuando el módem lo mide, y calidad de radio.
+- **Red**: tipo de red (5G, 4G+, 4G, 3G, 2G o Sin servicio), operador e itinerancia.
+- **Conexiones**: si los datos móviles están conectados y, en los modelos con conmutación Ethernet
+  (LB1120, LB2120, LM1200), si la WAN Ethernet lo está.
+- **Datos**: los datos consumidos en el ciclo de facturación, contados por el módem.
+- **SMS**: el número de SMS no leídos, y un activador de escena por cada SMS recibido.
+- **Envío de SMS, desactivado por defecto**: una acción de escena, una vez que lo permita.
+- **Widget**: el módem de un vistazo.
+
+## Requisitos
+
+- Un módem o hotspot LTE NETGEAR cuya interfaz web responda a `/model.json`, accesible desde Gladys
+  en la red local.
+- La contraseña de administrador de su interfaz web.
+- Gladys Assistant 5.1 o posterior.
+
+### Modelos compatibles
+
+Los módems NETGEAR que admite la integración `netgear_lte` de Home Assistant: LB1120 y LB2120
+(módems LTE con conmutación Ethernet), LM1200, hotspots móviles AirCard 7xx y 8xx (AC785, AC790,
+AC810…), Nighthawk MR1100 (M1). No compatibles: los Nighthawk 5G M5/M6 (otra interfaz), los routers
+Wi-Fi NETGEAR y Orbi.
+
+## Configuración
+
+- **Dirección del módem**: la dirección local de la interfaz web, por ejemplo `192.168.5.1`
+  (LB1120, LB2120, LM1200) o `192.168.1.1` (AirCard, Nighthawk). Añada `:puerto` si hace falta.
+- **Contraseña**: la contraseña de administrador de la interfaz web.
+- **Intervalo de actualización**: de 15 segundos a 5 minutos (30 segundos por defecto).
+- **Permitir el envío de SMS**: desactivado por defecto. Activado, la acción de escena «Enviar un
+  SMS» puede enviar mensajes desde la SIM del módem; su tarifa puede cobrarlos.
+- **Idioma de los nombres**: el idioma de los nombres de funciones y del tipo de red, fijados cuando
+  se añade el dispositivo a Gladys (francés por defecto).
+
+Después ejecute **Probar la conexión** y añada el módem desde la pestaña **Descubrimiento**.
+
+## Dispositivos
+
+### El módem
+
+Un dispositivo por módem, con el nombre de su modelo (por ejemplo «NETGEAR LB2120»), identificado
+por su número de serie. Una función aparece en cuanto el módem ha dado su valor una vez: un módem
+sin conmutación Ethernet no muestra la WAN Ethernet.
+
+| Función                        | Tipo                   | Notas                                           |
+| ------------------------------ | ---------------------- | ----------------------------------------------- |
+| Barras de señal                | señal, 0 a 5           | como las muestra el módem                       |
+| RSRP (dBm)                     | señal, entero          | potencia recibida, -80 es buena, -110 es débil  |
+| RSRQ (dB)                      | señal, entero          | calidad, -10 es buena, -15 es mala              |
+| RSSI (dBm)                     | señal, entero          | solo cuando el módem lo mide                    |
+| Calidad de radio               | señal, %               | la calidad que calcula el módem                 |
+| Tipo de red                    | texto                  | 5G, 4G+, 4G, 3G, 2G, Sin servicio               |
+| Operador                       | texto                  | la red que usa el módem                         |
+| Datos móviles conectados       | binario, 1 conectado   | la conexión de datos del módem                  |
+| Itinerancia                    | binario, 1 itinerancia | el módem usa una red extranjera                 |
+| WAN Ethernet conectada         | binario, 1 conectada   | modelos con conmutación: el enlace por cable    |
+| Datos del ciclo de facturación | tamaño, GB             | contados por el módem, puestos a cero en su día |
+| SMS no leídos                  | contador               | mensajes del módem aún no leídos                |
+| Temperatura del módem          | temperatura, °C        | la temperatura que indica el módem              |
+
+Los valores se leen con el intervalo elegido y solo los cambios se envían a Gladys.
+
+## Widgets
+
+**Módem NETGEAR LTE**: las barras de señal, los datos del ciclo de facturación, los SMS no leídos y
+luego una lista de estado con los datos móviles, la WAN Ethernet (modelos con conmutación), la red y
+el operador, y el RSRP y el RSRQ. Cada bloque salvo las conexiones se puede ocultar en los ajustes del
+widget. El widget funciona antes de añadir el dispositivo a Gladys.
+
+## Activadores de escena
+
+- **SMS recibido**: el módem ha recibido un SMS. Variables: remitente, texto, fecha. Deje vacío el
+  filtro de remitente para cualquier número, o escríbalo como lo muestra el módem (a menudo con el
+  prefijo del país, `+34…`). El texto del SMS nunca se escribe en los registros de la integración.
+  Los mensajes antiguos, presentes antes de iniciarse la integración, no activan nada.
+- **Datos móviles perdidos**: la conexión de datos móviles del módem se cae. Variable: último tipo de
+  red. Un módem apagado o inaccesible no activa nada: el estado de la integración y el dispositivo lo
+  muestran inaccesible.
+- **Datos móviles restablecidos**: vuelve. Variables: tipo de red, duración del corte (minutos).
+
+Para un umbral de señal (RSRP por debajo de -110 dBm, por ejemplo) o la caída de la WAN Ethernet,
+use el activador de dispositivo habitual de Gladys en la función correspondiente: ya ofrece umbrales.
+
+## Acciones de escena
+
+**Enviar un SMS**: envía un SMS desde la SIM del módem a un número de teléfono (cifras, con `+` y el
+prefijo del país) con un mensaje de 335 caracteres como máximo; se pueden usar variables de escena en
+ambos. Requiere **Permitir el envío de SMS** en la configuración; si no, la acción falla en rojo.
+Salida: `status`, `sent` cuando el módem ha indicado el SMS como enviado, `pending` cuando ha tomado
+el mensaje sin confirmarlo en diez segundos.
+
+## Acciones de configuración
+
+**Probar la conexión**: lee el módem en el acto (incluso tras una contraseña rechazada) y muestra su
+modelo, firmware, red, señal, datos móviles, WAN Ethernet, SMS no leídos y si el envío de SMS está
+permitido.
+
+## Ejemplos de escenas
+
+- Recibir en Telegram los SMS de su alarma o de su abrepuertas: activador **SMS recibido** con el
+  remitente de la alarma, acción «Enviar un mensaje» con `{{triggerEvent.data.text}}`.
+- Recibir un aviso cuando se cae el enlace 4G de respaldo: activador **Datos móviles perdidos** y una
+  notificación.
+- Recibir un aviso cuando el LB2120 conmuta a 4G: activador de dispositivo en **WAN Ethernet
+  conectada** a 0.
+
+## Uso de la red
+
+Todo se queda en local, entre Gladys y el módem. En cada lectura, la integración lee `/model.json`
+una vez: contiene todos los valores y la bandeja de entrada de SMS. La cookie de sesión se conserva
+de una lectura a otra; un inicio de sesión (un `model.json` más y un formulario) solo ocurre al
+arrancar y cuando el módem ha olvidado la sesión. No se escribe nada en el módem, salvo los SMS que
+usted envía.
+
+## Solución de problemas
+
+- **El módem no responde en esta dirección**: compruebe la dirección y que Gladys llega al módem (el
+  módem suele ser una pasarela en otra subred distinta de su red principal).
+- **No hay interfaz web NETGEAR LTE (model.json) en esta dirección**: responde otro aparato, o un
+  modelo que la integración no admite (vea Modelos compatibles).
+- **Contraseña rechazada por el módem**: compruebe la contraseña; la integración espera entonces media
+  hora antes de volver a intentarlo, o lo intenta en el acto cuando guarda la configuración o ejecuta
+  Probar la conexión.
+- **Este módem no permite el envío de SMS**: active los SMS en la interfaz web del módem, si el modelo
+  lo permite.
+- Más detalles con `LOG_LEVEL=debug` en los registros de la integración (nunca la contraseña, el
+  token, los números ni los textos de los SMS).
+
+## Límites
+
+- Desarrollada sin el equipo, a partir del `model.json` de las pruebas de Home Assistant y de la
+  biblioteca `eternalegypt`: algunos firmwares pueden nombrar un valor de otra forma.
+- Los datos del ciclo de facturación son el contador del módem, puesto a cero el día de facturación
+  configurado en su interfaz web.
+- La integración no marca los SMS como leídos, no los borra y no controla el módem (conexión, modo de
+  conmutación, reinicio).
+
+## Comentarios
+
+Preguntas, modelos que funcionan o no, valores que faltan: abra una issue en
+[github.com/guim31/gladys-netgear-lte/issues](https://github.com/guim31/gladys-netgear-lte/issues).
+El conocimiento del protocolo procede de la biblioteca `eternalegypt` de Anders Melchiorsen y de la
+integración `netgear_lte` de Home Assistant (Apache 2.0).

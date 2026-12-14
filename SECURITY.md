@@ -30,6 +30,16 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing in `/data`. The address and the password of
+the modem are kept by Gladys in the integration configuration; the password
+never appears in the logs, nor the security token (`secToken`) of the modem,
+its session cookie, or the phone numbers and texts of the SMS. As with the
+modem's own web page, the password is sent in a form over HTTP on the local
+network (HTTPS without certificate check if you type an `https://` address,
+a local modem only having a self-signed certificate). The integration only
+talks to the modem. It writes nothing to the modem but its login and the SMS
+a scene sends, and only when "Allow SMS sending" is ticked.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the firmware of the NETGEAR modems.

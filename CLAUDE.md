@@ -32,14 +32,21 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+src/app.js                        registers every SDK handler on the hub (also used by the tests)
+src/hub.js                        the modem read on a container timer, states, triggers, SMS sending
+src/devices.js                    the modem device: feature keys, names (4 languages), bounds
+src/netgear/client.js             model.json API: login by token + cookie, reading, SMS form
+src/netgear/model.js              what model.json means: reading, identity, SMS, sent list
+src/netgear/errors.js             error kinds (unreachable, not NETGEAR, auth, refused, protocol)
+src/netgear/http.js               node:http(s) GET/POST, no redirect followed (seam for the tests)
+src/texts.js                      status, errors, report, SMS texts (en, fr, de, es)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
 src/widgets.js                    dashboard widget handlers (manifest `widgets`)
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (same sections)
+test/helpers/fakeNetgear.js       in-memory modem (guest/admin model.json, login, SMS form)
+test/fixtures/netgear/            model.json: Home Assistant's LM1200, an MR1100 derived from it
 test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
@@ -78,12 +85,43 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** is in English, French, German and Spanish: action
+  messages, manifest texts, and `docs/*.md`, kept in sync (`test/i18n.test.js`).
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
 ---
+
+## NETGEAR LTE (model.json)
+
+Protocol of the `eternalegypt` library (Home Assistant `netgear_lte`), checked
+against its code, not against a modem:
+
+- `GET /model.json` returns everything (general, wwan, wwanadv, sms, failover,
+  session). `session.userRole` is `Guest` until logged in; `session.secToken`
+  signs every form. The login is `POST /Forms/config` with
+  `session.password` and `token`, answered by a redirect whatever the outcome:
+  the next `model.json` tells (still `Guest` = refused password). The cookie is
+  kept between readings; never log the token, the cookie or the password.
+- Identity: `general.FSN` (Home Assistant's unique id), else `general.IMEI`,
+  else the address. A firmware hiding both for one reading keeps the id.
+- `signalStrength.rssi` is `0` on LTE (not measured): 0 and out-of-range
+  values become null, never a published 0. SINR is not published: firmwares
+  write 0 for "unknown" and a real 0 dB is plausible, so it cannot be told
+  apart.
+- `wwan.connection`: `Connected` / `Disconnected`; anything else is a
+  transition that keeps the last state (no false "lost" trigger).
+- SMS: `sms.msgs` is padded with `{}`; `rxTime` is `dd/mm/yy hh:mm:ss AM`
+  (month first on the MR1100). New messages are the ids absent from the
+  previous inbox (ids can be reused once the inbox is emptied); an inbox with
+  `sms.ready: false` changes nothing (no burst of old messages after a
+  reboot). The integration never marks SMS read nor deletes them.
+- SMS sending: `POST /Forms/smsSendMsg` with `sms.sendMsg.clientId`
+  `gladys-netgear-lte`; the outcome is read from `sms.sendMsg[]` (status
+  `Succeeded` / `Failed`) for a `msgId` above the one seen before sending, up
+  to 5 × 2 s, else `pending`. `sms.sendEnabled` / `sendSupported` false: refused.
+- Data: `wwan.dataUsage.generic.dataTransferred` (bytes, billing cycle of the
+  modem). Ethernet WAN: `failover.wanConnected`, only on failover models.
 
 # Notes du mainteneur (guim31)
 
