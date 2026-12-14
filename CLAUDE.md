@@ -102,7 +102,12 @@ against its code, not against a modem:
   signs every form. The login is `POST /Forms/config` with
   `session.password` and `token`, answered by a redirect whatever the outcome:
   the next `model.json` tells (still `Guest` = refused password). The cookie is
-  kept between readings; never log the token, the cookie or the password.
+  kept between readings; a `model.json` answered by a redirect, 401 or 403 means
+  a dead session: new cookie, new login (eternalegypt clears its cookie jar at
+  each login). A firmware without `userRole` is trusted after a login that
+  revealed admin-only data (`sms.msgs`, `general.FSN`). Never log the token,
+  the cookie or the password. The first readings without FSN nor IMEI publish
+  nothing (3 at most), so a starting modem never gets a second, address-based id.
 - Identity: `general.FSN` (Home Assistant's unique id), else `general.IMEI`,
   else the address. A firmware hiding both for one reading keeps the id.
 - `signalStrength.rssi` is `0` on LTE (not measured): 0 and out-of-range
@@ -119,7 +124,8 @@ against its code, not against a modem:
 - SMS sending: `POST /Forms/smsSendMsg` with `sms.sendMsg.clientId`
   `gladys-netgear-lte`; the outcome is read from `sms.sendMsg[]` (status
   `Succeeded` / `Failed`) for a `msgId` above the one seen before sending, up
-  to 5 × 2 s, else `pending`. `sms.sendEnabled` / `sendSupported` false: refused.
+  to 5 × 2 s; listed without outcome = `pending`, never listed = refused (red); a
+  POST redirected to an error page is a refusal. `sms.sendEnabled` / `sendSupported` false: refused.
 - Data: `wwan.dataUsage.generic.dataTransferred` (bytes, billing cycle of the
   modem). Ethernet WAN: `failover.wanConnected`, only on failover models.
 

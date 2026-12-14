@@ -53,6 +53,8 @@ export const HUB_TIMINGS = {
   heartbeatMs: 6 * 60 * 60_000,
 };
 
+// Readings without identity before the address becomes the id.
+const ANONYMOUS_READINGS = 3;
 // Scene events fired per reading at most.
 const MAX_SMS_EVENTS = 10;
 // Five parts of UCS-2 text: a modem that splits a long message sends it.
@@ -109,6 +111,8 @@ export class NetgearHub {
     /** SMS ids of the last inbox read: null until the first one (no event for old messages). */
     this.smsSeen = null;
     this.retryAfter = 0;
+    /** Readings without serial number nor IMEI before falling back to the address. */
+    this.anonymousReadings = 0;
   }
 
   // --- Logs ------------------------------------------------------------------
@@ -312,6 +316,14 @@ export class NetgearHub {
   }
 
   async applyReading(data) {
+    if (!this.modem && identityOf(data) === null && this.anonymousReadings < ANONYMOUS_READINGS) {
+      // No serial number nor IMEI yet (a modem still starting): an address id
+      // now would become a second device once the serial number shows.
+      this.anonymousReadings += 1;
+      this.problem('identity', 'Modem identity not readable yet');
+      return;
+    }
+    this.resolved('identity');
     const reading = parseReading(data);
     const now = this.now();
     const wasError = this.snapshot.error;

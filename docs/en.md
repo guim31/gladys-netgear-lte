@@ -100,8 +100,7 @@ usual device trigger of Gladys on the corresponding feature: it already offers t
 **Send an SMS**: sends an SMS from the SIM of the modem, to a phone number (digits, with `+` and the
 country code) with a message of up to 335 characters; scene variables may be used in both. It needs
 **Allow SMS sending** in the configuration, otherwise the action fails in red. Output: `status`,
-`sent` when the modem reported the SMS as sent, `pending` when it took the message without
-confirming within ten seconds.
+`sent` when the modem reported the SMS as sent, `pending` when the modem listed the message without an outcome after about ten seconds. A message the modem never lists fails in red.
 
 ## Configuration actions
 
@@ -142,7 +141,7 @@ the modem forgot the session. Nothing is written to the modem, apart from the SM
 - The data this billing cycle is the counter of the modem, reset on the billing day set in its web
   interface.
 - The integration does not mark the SMS as read, does not delete them, and does not switch the
-  modem (connection, failover mode, reboot).
+  modem (connection, failover mode, reboot). Delete the old SMS in the web interface of the modem from time to time: a full inbox may block new messages, and the SMS received trigger with them.
 
 ## Feedback
 

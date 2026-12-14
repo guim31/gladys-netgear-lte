@@ -125,10 +125,49 @@ test('the SMS form, then its outcome read back by client id', async () => {
   assert.equal(await client.sendSms('+33600000001', 'y', third, { attempts: 2 }), 'pending');
 });
 
-test('the SMS form of a guest is turned away by the modem', async () => {
+test('the SMS form of a guest is refused, never announced pending', async () => {
   const { modem, client } = setup();
   const data = await client.read();
   modem.expireSessions();
-  assert.equal(await client.sendSms('+33600000001', 'x', data, { attempts: 1 }), 'pending');
+  assert.equal(
+    await kindOf(client.sendSms('+33600000001', 'x', data, { attempts: 1 })),
+    ERROR_KINDS.REFUSED,
+  );
   assert.equal(modem.sent.length, 0);
+});
+
+test('a dead session answered by a redirect logs in again with a new cookie', async () => {
+  const { modem, client } = setup();
+  await client.read();
+  const handle = modem.handle.bind(modem);
+  modem.handle = (url, options) =>
+    modem.sessionOf(options.headers ?? {}) || new URL(url).pathname !== '/model.json'
+      ? handle(url, options)
+      : options.headers?.cookie
+        ? { status: 302, headers: { location: '/index.html' }, body: '' }
+        : handle(url, options);
+  modem.expireSessions();
+  const data = await client.read();
+  assert.equal(data.session.userRole, 'Admin');
+  assert.equal(modem.logins.ok, 2);
+});
+
+test('a firmware without role: one login, a wrong password still refused', async () => {
+  const strip = (modem) => {
+    const model = modem.model.bind(modem);
+    modem.model = (admin) => {
+      const data = model(admin);
+      delete data.session.userRole;
+      return data;
+    };
+  };
+  const good = setup();
+  strip(good.modem);
+  await good.client.read();
+  await good.client.read();
+  await good.client.read();
+  assert.equal(good.modem.logins.ok, 1, 'the session is trusted');
+  const bad = setup({ password: 'wrong' });
+  strip(bad.modem);
+  assert.equal(await kindOf(bad.client.read()), ERROR_KINDS.AUTH);
 });

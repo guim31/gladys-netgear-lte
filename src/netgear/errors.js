@@ -59,6 +59,9 @@ export function networkError(err, where) {
   if (UNREACHABLE_CODES.has(code)) {
     return new NetgearError(ERROR_KINDS.UNREACHABLE, `${where}: no answer (${code})`, code);
   }
+  if (code === 'ETOOLARGE') {
+    return new NetgearError(ERROR_KINDS.PROTOCOL, `${where}: answer too large`, code);
+  }
   if (/^HPE_/.test(code) || /^ERR_SSL|^EPROTO$/.test(code)) {
     // Not HTTP at all on this port, or HTTP spoken to an HTTPS port.
     return new NetgearError(

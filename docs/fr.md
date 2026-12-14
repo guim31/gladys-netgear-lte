@@ -102,8 +102,7 @@ seuils.
 **Envoyer un SMS** : envoie un SMS depuis la SIM du modem, à un numéro (des chiffres, avec `+` et
 l'indicatif) avec un message de 335 caractères au plus ; les variables de scène sont utilisables dans
 les deux. Elle nécessite **Autoriser l'envoi de SMS** dans la configuration, sinon l'action échoue en
-rouge. Sortie : `status`, `sent` quand le modem a indiqué le SMS comme envoyé, `pending` quand il a
-pris le message sans confirmer dans les dix secondes.
+rouge. Sortie : `status`, `sent` quand le modem a indiqué le SMS comme envoyé, `pending` quand le modem a listé le message sans résultat après une dizaine de secondes. Un message que le modem ne liste jamais échoue en rouge.
 
 ## Actions de configuration
 
@@ -149,7 +148,7 @@ que vous envoyez.
 - Les données du cycle de facturation sont le compteur du modem, remis à zéro le jour de facturation
   réglé dans son interface web.
 - L'intégration ne marque pas les SMS comme lus, ne les supprime pas, et ne pilote pas le modem
-  (connexion, mode de bascule, redémarrage).
+  (connexion, mode de bascule, redémarrage). Supprimez de temps en temps les anciens SMS dans l'interface web du modem : une boîte pleine peut bloquer les nouveaux messages, et le déclencheur SMS reçu avec eux.
 
 ## Retours
 

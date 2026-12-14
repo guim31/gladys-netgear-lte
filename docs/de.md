@@ -100,8 +100,7 @@ den üblichen Geräteauslöser von Gladys auf der passenden Funktion: Er bietet 
 **SMS senden**: sendet eine SMS von der SIM des Modems an eine Telefonnummer (Ziffern, mit `+` und
 Ländervorwahl), mit einer Nachricht von höchstens 335 Zeichen; Szenenvariablen sind in beiden
 erlaubt. Die Aktion braucht **SMS-Versand erlauben** in der Konfiguration, sonst schlägt die Aktion rot
-fehl. Ausgabe: `status`, `sent`, wenn das Modem die SMS als gesendet gemeldet hat, `pending`, wenn
-es die Nachricht angenommen hat, ohne sie innerhalb von zehn Sekunden zu bestätigen.
+fehl. Ausgabe: `status`, `sent`, wenn das Modem die SMS als gesendet gemeldet hat, `pending`, wenn das Modem die Nachricht nach etwa zehn Sekunden ohne Ergebnis auflistet. Eine Nachricht, die das Modem nie auflistet, schlägt rot fehl.
 
 ## Konfigurationsaktionen
 
@@ -148,7 +147,7 @@ außer den SMS, die du sendest.
 - Die Daten im Abrechnungszeitraum sind der Zähler des Modems, zurückgesetzt am Abrechnungstag, den
   du in seiner Weboberfläche einstellst.
 - Die Integration markiert die SMS nicht als gelesen, löscht sie nicht und steuert das Modem nicht
-  (Verbindung, Failover-Modus, Neustart).
+  (Verbindung, Failover-Modus, Neustart). Lösche ab und zu die alten SMS in der Weboberfläche des Modems: Ein voller Posteingang kann neue Nachrichten blockieren, und damit den Auslöser SMS empfangen.
 
 ## Rückmeldungen
 

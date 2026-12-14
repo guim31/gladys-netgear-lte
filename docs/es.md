@@ -100,8 +100,7 @@ use el activador de dispositivo habitual de Gladys en la función correspondient
 **Enviar un SMS**: envía un SMS desde la SIM del módem a un número de teléfono (cifras, con `+` y el
 prefijo del país) con un mensaje de 335 caracteres como máximo; se pueden usar variables de escena en
 ambos. Requiere **Permitir el envío de SMS** en la configuración; si no, la acción falla en rojo.
-Salida: `status`, `sent` cuando el módem ha indicado el SMS como enviado, `pending` cuando ha tomado
-el mensaje sin confirmarlo en diez segundos.
+Salida: `status`, `sent` cuando el módem ha indicado el SMS como enviado, `pending` cuando el módem ha listado el mensaje sin resultado tras unos diez segundos. Un mensaje que el módem nunca lista falla en rojo.
 
 ## Acciones de configuración
 
@@ -147,7 +146,7 @@ usted envía.
 - Los datos del ciclo de facturación son el contador del módem, puesto a cero el día de facturación
   configurado en su interfaz web.
 - La integración no marca los SMS como leídos, no los borra y no controla el módem (conexión, modo de
-  conmutación, reinicio).
+  conmutación, reinicio). Borre de vez en cuando los SMS antiguos en la interfaz web del módem: una bandeja llena puede bloquear los mensajes nuevos, y con ellos el activador SMS recibido.
 
 ## Comentarios
 

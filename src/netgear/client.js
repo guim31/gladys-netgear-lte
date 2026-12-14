@@ -41,11 +41,16 @@ const textOf = (value) => (typeof value === 'string' ? value.trim() : '');
 /** The role model.json reports, "" when absent. */
 export const roleOf = (data) => textOf(isObject(data?.session) ? data.session.userRole : '');
 
-// A firmware that writes no role at all is treated as a guest before the
-// login (so the login happens), and trusted after it if it gives the radio.
-const isGuest = (data) => /^guest$/i.test(roleOf(data)) || roleOf(data) === '';
-const refused = (data) =>
-  /^guest$/i.test(roleOf(data)) || (roleOf(data) === '' && !isObject(data?.wwan));
+const isGuestRole = (data) => /^guest$/i.test(roleOf(data));
+const isAdminRole = (data) => roleOf(data) !== '' && !isGuestRole(data);
+
+// What only an administrator sees, for a firmware that writes no role: the
+// SMS inbox or the serial number, absent from the guest's model.json.
+const adminHints = (data) =>
+  Number(Array.isArray(data?.sms?.msgs)) + Number(Boolean(textOf(data?.general?.FSN)));
+
+/** A model.json answered by a redirect or a refusal: the session is dead. */
+class SessionLost extends NetgearError {}
 
 export class NetgearClient {
   /**
@@ -55,12 +60,21 @@ export class NetgearClient {
     this.options = options;
     this.base = baseUrlOf(options);
     this.request = options.request ?? httpRequest;
-    this.timeoutMs = options.timeoutMs ?? 15_000;
+    this.timeoutMs = options.timeoutMs ?? 10_000;
     this.sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     /** name → value of the cookies the modem set (its session id). */
     this.cookies = new Map();
     /** session.secToken of the last model.json. */
     this.token = null;
+    /** A login succeeded for the current cookie (firmwares without a role). */
+    this.loggedIn = false;
+  }
+
+  /** Forget the session: the next model.json starts a new one. */
+  forget() {
+    this.cookies.clear();
+    this.token = null;
+    this.loggedIn = false;
   }
 
   headers() {
@@ -99,10 +113,13 @@ export class NetgearClient {
   }
 
   /** GET /model.json, parsed, its token kept. */
-  async model() {
-    const { response, where } = await this.send('GET', MODEL_PATH);
+  async model({ timeoutMs } = {}) {
+    const { response, where } = await this.send('GET', MODEL_PATH, timeoutMs ? { timeoutMs } : {});
     if (response.status === 404) {
       throw new NetgearError(ERROR_KINDS.NOT_NETGEAR, `${where}: HTTP 404`);
+    }
+    if ([301, 302, 303, 307, 401, 403].includes(response.status)) {
+      throw new SessionLost(ERROR_KINDS.PROTOCOL, `${where}: HTTP ${response.status}`);
     }
     if (response.status < 200 || response.status >= 300) {
       throw new NetgearError(ERROR_KINDS.PROTOCOL, `${where}: HTTP ${response.status}`);
@@ -123,7 +140,10 @@ export class NetgearClient {
     return parsed;
   }
 
-  /** POST a form signed with the token; any 2xx or 3xx is an acceptance. */
+  /**
+   * POST a form signed with the token: a 2xx or a redirect is an acceptance,
+   * a redirect to an error page (err_redirect) a refusal.
+   */
   async post(path, fields) {
     const form = new URLSearchParams([...fields, ['token', this.token ?? '']]);
     const { response, where } = await this.send('POST', path, { body: form.toString() });
@@ -136,15 +156,40 @@ export class NetgearClient {
     if (response.status < 200 || response.status >= 400) {
       throw new NetgearError(ERROR_KINDS.PROTOCOL, `${where}: HTTP ${response.status}`);
     }
+    const location = String(response.headers?.location ?? '');
+    if (response.status >= 300 && /error/i.test(location)) {
+      throw new NetgearError(ERROR_KINDS.REFUSED, `${where}: redirected to an error page`);
+    }
     return response;
   }
 
-  /** Log in with the token of the last model.json (read as a guest). */
+  /**
+   * Log in as eternalegypt does: a new session (cookies forgotten), the token
+   * of its model.json, the password form, then model.json again, which tells
+   * whether the password was taken. Returns that model.json.
+   */
   async login() {
+    this.forget();
+    const guest = await this.model();
     if (!this.token) {
       throw new NetgearError(ERROR_KINDS.NOT_NETGEAR, `GET ${MODEL_PATH}: no security token`);
     }
-    await this.post(CONFIG_PATH, [['session.password', this.options.password]]);
+    // The login form answers with a redirect whatever the outcome.
+    await this.post(CONFIG_PATH, [['session.password', this.options.password]]).catch((err) => {
+      if (err.kind !== ERROR_KINDS.REFUSED) {
+        throw err;
+      }
+    });
+    const data = await this.model();
+    const accepted =
+      isAdminRole(data) || (roleOf(data) === '' && adminHints(data) > adminHints(guest));
+    if (!accepted) {
+      // A new cookie is taken at the next login.
+      this.forget();
+      throw new NetgearError(ERROR_KINDS.AUTH, 'password refused (still a guest after login)');
+    }
+    this.loggedIn = true;
+    return data;
   }
 
   /**
@@ -153,18 +198,22 @@ export class NetgearClient {
    * modem still sees a guest after the login).
    */
   async read() {
-    const first = await this.model();
-    if (!isGuest(first)) {
-      return first;
+    if (this.cookies.size > 0) {
+      let data = null;
+      try {
+        data = await this.model();
+      } catch (err) {
+        if (!(err instanceof SessionLost)) {
+          throw err;
+        }
+      }
+      // A firmware without role: the session of a successful login is trusted
+      // until the modem drops it (guest role, redirect or refusal).
+      if (data && (isAdminRole(data) || (roleOf(data) === '' && this.loggedIn))) {
+        return data;
+      }
     }
-    await this.login();
-    const data = await this.model();
-    if (refused(data)) {
-      // A new cookie is taken at the next login.
-      this.cookies.clear();
-      throw new NetgearError(ERROR_KINDS.AUTH, 'password refused (still a guest after login)');
-    }
-    return data;
+    return this.login();
   }
 
   /**
@@ -172,7 +221,12 @@ export class NetgearClient {
    * sent list as they were). Watches sms.sendMsg for the outcome.
    * @returns {Promise<'sent'|'pending'>}
    */
-  async sendSms(number, message, data, { attempts = 5, delayMs = 2000 } = {}) {
+  async sendSms(
+    number,
+    message,
+    data,
+    { attempts = 5, delayMs = 2000, checkTimeoutMs = 4000 } = {},
+  ) {
     const before = Math.max(-1, ...sentMessages(data, SMS_CLIENT_ID).map((row) => row.msgId));
     await this.post(SMS_PATH, [
       ['sms.sendMsg.receiver', number],
@@ -180,21 +234,28 @@ export class NetgearClient {
       ['sms.sendMsg.clientId', SMS_CLIENT_ID],
       ['action', 'send'],
     ]);
+    let seen = false;
     for (let i = 0; i < attempts; i += 1) {
       await this.sleep(delayMs);
-      const after = await this.model().catch(() => null);
+      const after = await this.model({ timeoutMs: checkTimeoutMs }).catch(() => null);
       const mine = sentMessages(after, SMS_CLIENT_ID)
         .filter((row) => row.msgId > before)
         .sort((a, b) => b.msgId - a.msgId)[0];
       if (!mine) {
         continue;
       }
+      seen = true;
       if (/^succe/i.test(mine.status)) {
         return 'sent';
       }
       if (/fail|error/i.test(mine.status)) {
         throw new NetgearError(ERROR_KINDS.REFUSED, `the modem could not send the SMS`);
       }
+    }
+    // Pending only when the modem listed the message without an outcome yet;
+    // never listed, it did not take it.
+    if (!seen) {
+      throw new NetgearError(ERROR_KINDS.REFUSED, 'the SMS never appeared in the sent list');
     }
     return 'pending';
   }

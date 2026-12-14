@@ -105,6 +105,10 @@ test('the device id is the serial number, else the IMEI, else the address', asyn
   bare.set('general.FSN', '');
   bare.set('general.IMEI', '');
   const byHost = await world(t, { device: bare });
+  assert.deepEqual(byHost.fake.discoveredDevices, [], 'no address id at once');
+  for (let i = 0; i < 3; i += 1) {
+    await later(byHost, 1);
+  }
   assert.equal(
     byHost.fake.discoveredDevices[0].external_id,
     byHost.gladys.externalIds('modem', 'host-192-0-2-1').device,
