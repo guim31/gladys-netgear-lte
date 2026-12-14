@@ -258,6 +258,13 @@ export class NetgearHub {
     return this.modem ? modemName(this.modem) : 'Modem';
   }
 
+  /** The name the user gave the modem in Gladys, else its model name. */
+  displayName() {
+    const id = this.modem ? modemIds(this.gladys, this.modem.id).device : null;
+    const device = (this.gladys.devices ?? []).find((d) => d.external_id === id);
+    return device?.name || modemName(this.modem);
+  }
+
   async applyFailure(err) {
     const wasError = this.snapshot.error?.kind;
     const wasReachable = this.snapshot.reachable;

@@ -87,6 +87,14 @@ test('an unreachable modem, a missing configuration', async (t) => {
   const widget = await content(w, {}, 'fr');
   assert.equal(widget.components[0].text, 'le modem ne répond pas à cette adresse');
   assert.equal(widget.components[1].items[0].value, 'Injoignable');
+  assert.equal(widget.components[1].items[0].label, 'NETGEAR LM1200');
+  await w.fake.deviceCreated({ ...w.fake.discoveredDevices[0], name: 'Box 4G du garage' });
+  const renamed = await content(w, {}, 'fr');
+  assert.equal(
+    renamed.components[1].items[0].label,
+    'Box 4G du garage',
+    'the name given in Gladys',
+  );
 
   const empty = await world(t, { config: { host: '', password: '' } });
   const missing = await content(empty, {}, 'en');

@@ -11,7 +11,7 @@
 // -----------------------------------------------------------------------------
 
 import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
-import { modemName, names } from './devices.js';
+import { names } from './devices.js';
 import { WIDGET_KEYS } from './hub.js';
 import { ERROR_KINDS } from './netgear/errors.js';
 import { ERROR_TEXT, pick } from './texts.js';
@@ -91,7 +91,7 @@ async function getModem(hub, { settings = {}, language = 'en' }) {
           type: 'status',
           items: [
             {
-              label: fit(modemName(hub.modem), 40),
+              label: fit(hub.displayName(), 40),
               icon: 'alert-triangle',
               value: t(kind === ERROR_KINDS.UNREACHABLE ? TEXT.unreachable : TEXT.error, language),
               color: WIDGET_COLORS.DANGER,
