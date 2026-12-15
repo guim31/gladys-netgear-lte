@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-15
+
 ### Added
 
 - First version of the NETGEAR LTE integration, on the local `model.json` web
@@ -27,3 +29,6 @@ the notes of the version's GitHub Release.
 - Widget: the modem at a glance.
 - "Test the connection" action, documentation in English, French, German and
   Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-netgear-lte/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-netgear-lte/releases/tag/v1.0.0
